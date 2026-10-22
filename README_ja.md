@@ -6,7 +6,12 @@ EZ Prompt Viewer は、画像ファイルに保存された ComfyUI / A1111 の�
 
 画像はローカル環境で処理されます。
 
-現在のバージョン: **v1.2.0**
+現在のバージョン: **v1.2.1**
+
+## v1.2.1 主な変更
+
+- MOSS-Imageのモデル種別判定とEmptyFlux2LatentImageのサイズ取得に対応
+- MOSS-Imageの保存済みAPI/workflow、プロンプト、使用リソース、有効LoRAを回帰テストで確認
 
 ## v1.2.0 主な変更
 
@@ -36,8 +41,8 @@ EZ Prompt Viewer は、画像ファイルに保存された ComfyUI / A1111 の�
 
 ## ダウンロード
 
-- [EZ Prompt Viewer v1.2.0 Release](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/tag/v1.2.0)
-- [Windows インストーラ (EXE)](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/download/v1.2.0/EZ-Prompt-Viewer-Setup.exe)
+- [EZ Prompt Viewer v1.2.1 Release](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/tag/v1.2.1)
+- [Windows インストーラ (EXE)](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/download/v1.2.1/EZ-Prompt-Viewer-Setup.exe)
 
 旧バージョンは [Releases ページ](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases) から引き続き取得できます。
 
@@ -54,6 +59,7 @@ EZ Prompt Viewer は、画像ファイルに保存された ComfyUI / A1111 の�
 
 確認済み例:
 
+- MOSS-Image
 - Krea2
 - Qwen Image 2.1
 - Qwen-Image / Qwen-Image-Edit
@@ -67,6 +73,17 @@ EZ Prompt Viewer は、画像ファイルに保存された ComfyUI / A1111 の�
 - Forge Neo / reForge WebP UserComment
 
 実際に表示できる情報は、保存ノードやアプリが画像へ埋め込んだメタデータに依存します。
+
+## MOSS-Image対応
+
+MOSS-Imageでは以下に対応しています。
+
+- `CLIPLoader` の `moss_image` またはモデルパスからモデル種別を判定
+- 保存されたAPI prompt graphからPositive / Negative、Model / Text Encoder / VAE、有効なLoRAを取得
+- Seed / Steps / CFG / Sampler / Scheduler / Denoise / Size（`EmptyFlux2LatentImage` を含む）
+- workflowのみの場合も、保存されたwidget値からプロンプトと設定を再構築
+
+`ComfyUI-save-webp-meta-node` で保存したMOSS-Image SFT INT8 convrotのWebPで確認しています。workflowのみの場合、未対応のカスタムwidgetは警告として表示します。rgthree Power LoRAの詳細にはAPI prompt graphが必要です。
 
 ## Krea2対応
 

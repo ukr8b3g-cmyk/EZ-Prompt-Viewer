@@ -25,6 +25,12 @@ if(!process.env.ELECTRON_APP_PATH&&!executablePath)throw new Error('Set CHROME_P
   await load('utf8.png',png('prompt',Buffer.from(JSON.stringify(graph('美しい猫, café')))));
   await page.waitForFunction(()=>document.querySelector('#positiveText').textContent==='美しい猫, café');
   await page.waitForFunction(()=>document.querySelector('#preview').naturalWidth===1);
+  const moss = require('../tests/fixtures/moss-image.json');
+  await load('moss.png',png('prompt',Buffer.from(JSON.stringify(moss.prompt))));
+  await page.waitForFunction(()=>document.querySelector('#settingsText').textContent.includes('Model Family: MOSS-Image'));
+  assert.equal(await page.locator('#positiveText').textContent(),moss.prompt['5'].inputs.text);
+  assert.match(await page.locator('#settingsText').textContent(),/Size: 768x1024/);
+  assert.doesNotMatch(await page.locator('#settingsText').textContent(),/test-disabled/);
   await page.locator('#editText').click();
   await page.locator('#positiveText').fill('red_hair, red_hair, blue_eyes');
   await page.locator('#settingsText').fill('My edited settings');

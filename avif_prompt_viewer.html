@@ -1416,7 +1416,7 @@
     const utf16beDecoder = new TextDecoder("utf-16be", { fatal: false });
     const defaultTheme = "blue";
     const defaultThemeVersion = "20260619-blue-default";
-    const appVersion = "1.2.0";
+    const appVersion = "1.2.1";
     const supportedImageMimeTypes = new Set(["image/avif", "image/png", "image/jpeg", "image/jpg", "image/webp"]);
     let currentLang = "en";
     let formatApplied = false;
@@ -3606,6 +3606,14 @@
     }
 
     function detectComfyModelFamily(graph, modelName) {
+      const hasMossClip = Object.values(graph || {}).some(
+        (node) => String(node?.class_type || "") === "CLIPLoader" &&
+          String(node.inputs?.type || "").toLowerCase() === "moss_image"
+      );
+      if (hasMossClip || /(?:^|[\\/])moss[-_]image(?:[\\/_.-]|$)/i.test(String(modelName || ""))) {
+        return "MOSS-Image";
+      }
+
       const hasKrea2Clip = Object.values(graph || {}).some(
         (node) => String(node?.class_type || "") === "CLIPLoader" &&
           String(node.inputs?.type || "").toLowerCase() === "krea2"
@@ -3655,7 +3663,7 @@
       const hit = findComfyUpstreamNode(
         graph,
         latent,
-        (node) => ["EmptyLatentImage", "EmptySD3LatentImage", "MiniMaxH3ReferenceToVideo"].includes(String(node.class_type || ""))
+        (node) => ["EmptyLatentImage", "EmptySD3LatentImage", "EmptyFlux2LatentImage", "MiniMaxH3ReferenceToVideo"].includes(String(node.class_type || ""))
       );
       if (!hit) return "";
       const width = resolveComfyScalarValue(graph, hit.node.inputs?.width);

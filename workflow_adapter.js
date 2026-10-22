@@ -39,6 +39,7 @@
     RandomNoise: ['noise_seed', null],
     EmptyLatentImage: ['width', 'height', 'batch_size'],
     EmptySD3LatentImage: ['width', 'height', 'batch_size'],
+    EmptyFlux2LatentImage: ['width', 'height', 'batch_size'],
     EmptyHunyuanLatentVideo: ['width', 'height', 'length', 'batch_size'],
     CheckpointLoaderSimple: ['ckpt_name'],
     CheckpointLoader: ['config_name', 'ckpt_name'],

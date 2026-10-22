@@ -4,7 +4,12 @@
 
 EZ Prompt Viewer is a local Windows desktop app for viewing prompt and generation metadata stored in image files. Images are processed locally on your machine.
 
-Current version: **v1.2.0**
+Current version: **v1.2.1**
+
+## v1.2.1 Highlights
+
+- Add MOSS-Image model family detection and EmptyFlux2LatentImage dimensions.
+- Verify saved API/workflow prompts, resources and enabled LoRAs with a synthetic MOSS-Image regression fixture.
 
 ## v1.2.0 Highlights
 
@@ -33,8 +38,8 @@ Reconstructed text is labelled explicitly. It does not prove the exact prompt ex
 
 ## Download
 
-- [EZ Prompt Viewer v1.2.0 Release](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/tag/v1.2.0)
-- [Windows Installer (EXE)](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/download/v1.2.0/EZ-Prompt-Viewer-Setup.exe)
+- [EZ Prompt Viewer v1.2.1 Release](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/tag/v1.2.1)
+- [Windows Installer (EXE)](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/download/v1.2.1/EZ-Prompt-Viewer-Setup.exe)
 
 Older releases remain available from the [Releases page](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases).
 
@@ -51,6 +56,7 @@ EZ Prompt Viewer reads ComfyUI prompt/workflow metadata and A1111-style paramete
 
 Confirmed examples include:
 
+- MOSS-Image
 - Krea2
 - Qwen Image 2.1
 - Qwen-Image / Qwen-Image-Edit
@@ -64,6 +70,17 @@ Confirmed examples include:
 - Forge Neo / reForge WebP UserComment metadata
 
 Support depends on the metadata actually stored by the save node or application.
+
+## MOSS-Image
+
+MOSS-Image metadata support includes:
+
+- Model family detection from `CLIPLoader` type `moss_image` or a MOSS-Image model path
+- Positive / Negative prompts, model, text encoder, VAE, and enabled LoRAs from the saved API prompt graph
+- Seed / steps / CFG / sampler / scheduler / denoise / size, including `EmptyFlux2LatentImage`
+- Workflow-only prompt and settings reconstruction using saved widget values
+
+Validated with a MOSS-Image SFT INT8 convrot WebP saved by `ComfyUI-save-webp-meta-node`. Workflow-only reconstruction reports unsupported custom-node widgets; rgthree Power LoRA details require the API prompt graph.
 
 ## Krea2
 

@@ -1,0 +1,398 @@
+{
+  "prompt": {
+    "2": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "MOSS-Image/test-model.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "3": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "test-text-encoder.safetensors",
+        "type": "moss_image",
+        "device": "default"
+      }
+    },
+    "4": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "test-vae.safetensors"
+      }
+    },
+    "5": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "Synthetic MOSS test prompt: a blue circle on a white background.",
+        "clip": [
+          "3",
+          0
+        ]
+      }
+    },
+    "6": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "",
+        "clip": [
+          "3",
+          0
+        ]
+      }
+    },
+    "7": {
+      "class_type": "EmptyFlux2LatentImage",
+      "inputs": {
+        "width": 768,
+        "height": 1024,
+        "batch_size": 1
+      }
+    },
+    "8": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 42,
+        "steps": 8,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "14",
+          0
+        ],
+        "positive": [
+          "5",
+          0
+        ],
+        "negative": [
+          "6",
+          0
+        ],
+        "latent_image": [
+          "7",
+          0
+        ]
+      }
+    },
+    "9": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "8",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ]
+      }
+    },
+    "14": {
+      "class_type": "Power Lora Loader (rgthree)",
+      "inputs": {
+        "model": [
+          "2",
+          0
+        ],
+        "lora_1": {
+          "on": true,
+          "lora": "test-active-a.safetensors",
+          "strength": 1
+        },
+        "lora_2": {
+          "on": true,
+          "lora": "test-active-b.safetensors",
+          "strength": 0.5
+        },
+        "lora_3": {
+          "on": false,
+          "lora": "test-disabled.safetensors",
+          "strength": 0.5
+        }
+      }
+    }
+  },
+  "workflow": {
+    "nodes": [
+      {
+        "id": 2,
+        "type": "UNETLoader",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "MODEL",
+            "type": "MODEL"
+          }
+        ],
+        "widgets_values": [
+          "MOSS-Image/test-model.safetensors",
+          "default"
+        ]
+      },
+      {
+        "id": 3,
+        "type": "CLIPLoader",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "CLIP",
+            "type": "CLIP"
+          }
+        ],
+        "widgets_values": [
+          "test-text-encoder.safetensors",
+          "moss_image",
+          "default"
+        ]
+      },
+      {
+        "id": 4,
+        "type": "VAELoader",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "VAE",
+            "type": "VAE"
+          }
+        ],
+        "widgets_values": [
+          "test-vae.safetensors"
+        ]
+      },
+      {
+        "id": 5,
+        "type": "CLIPTextEncode",
+        "inputs": [
+          {
+            "name": "clip",
+            "link": 1
+          }
+        ],
+        "outputs": [
+          {
+            "name": "CONDITIONING",
+            "type": "CONDITIONING"
+          }
+        ],
+        "widgets_values": [
+          "Synthetic MOSS test prompt: a blue circle on a white background."
+        ]
+      },
+      {
+        "id": 6,
+        "type": "CLIPTextEncode",
+        "inputs": [
+          {
+            "name": "clip",
+            "link": 2
+          }
+        ],
+        "outputs": [
+          {
+            "name": "CONDITIONING",
+            "type": "CONDITIONING"
+          }
+        ],
+        "widgets_values": [
+          ""
+        ]
+      },
+      {
+        "id": 7,
+        "type": "EmptyFlux2LatentImage",
+        "inputs": [],
+        "outputs": [
+          {
+            "name": "LATENT",
+            "type": "LATENT"
+          }
+        ],
+        "widgets_values": [
+          768,
+          1024,
+          1
+        ]
+      },
+      {
+        "id": 8,
+        "type": "KSampler",
+        "inputs": [
+          {
+            "name": "model",
+            "link": 3
+          },
+          {
+            "name": "positive",
+            "link": 4
+          },
+          {
+            "name": "negative",
+            "link": 5
+          },
+          {
+            "name": "latent_image",
+            "link": 6
+          }
+        ],
+        "outputs": [
+          {
+            "name": "LATENT",
+            "type": "LATENT"
+          }
+        ],
+        "widgets_values": [
+          42,
+          "fixed",
+          8,
+          1,
+          "euler",
+          "simple",
+          1
+        ]
+      },
+      {
+        "id": 9,
+        "type": "VAEDecode",
+        "inputs": [
+          {
+            "name": "samples",
+            "link": 7
+          },
+          {
+            "name": "vae",
+            "link": 8
+          }
+        ],
+        "outputs": [
+          {
+            "name": "IMAGE",
+            "type": "IMAGE"
+          }
+        ],
+        "widgets_values": []
+      },
+      {
+        "id": 14,
+        "type": "Power Lora Loader (rgthree)",
+        "inputs": [
+          {
+            "name": "model",
+            "link": 9
+          }
+        ],
+        "outputs": [
+          {
+            "name": "MODEL",
+            "type": "MODEL"
+          },
+          {
+            "name": "CLIP",
+            "type": "CLIP"
+          }
+        ],
+        "widgets_values": [
+          {},
+          {
+            "type": "PowerLoraLoaderHeaderWidget"
+          },
+          {
+            "on": true,
+            "lora": "test-active-a.safetensors",
+            "strength": 1
+          },
+          {
+            "on": true,
+            "lora": "test-active-b.safetensors",
+            "strength": 0.5
+          },
+          {
+            "on": false,
+            "lora": "test-disabled.safetensors",
+            "strength": 0.5
+          }
+        ]
+      }
+    ],
+    "links": [
+      [
+        1,
+        3,
+        0,
+        5,
+        0,
+        "*"
+      ],
+      [
+        2,
+        3,
+        0,
+        6,
+        0,
+        "*"
+      ],
+      [
+        3,
+        14,
+        0,
+        8,
+        0,
+        "*"
+      ],
+      [
+        4,
+        5,
+        0,
+        8,
+        1,
+        "*"
+      ],
+      [
+        5,
+        6,
+        0,
+        8,
+        2,
+        "*"
+      ],
+      [
+        6,
+        7,
+        0,
+        8,
+        3,
+        "*"
+      ],
+      [
+        7,
+        8,
+        0,
+        9,
+        0,
+        "*"
+      ],
+      [
+        8,
+        4,
+        0,
+        9,
+        1,
+        "*"
+      ],
+      [
+        9,
+        2,
+        0,
+        14,
+        0,
+        "*"
+      ]
+    ],
+    "extra": {
+      "moss_catalog_record": {
+        "generation_prompt": "STALE SYNTHETIC CATALOG TEXT"
+      }
+    }
+  }
+}
