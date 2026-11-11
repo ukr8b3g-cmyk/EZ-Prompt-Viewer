@@ -46,7 +46,7 @@ jobs:
         shell: pwsh
         run: |
           $resources = 'dist/win-unpacked/resources'
-          foreach ($name in @('avif_prompt_viewer.html','designer_adapters.js','workflow_adapter.js')) {
+          foreach ($name in @('avif_prompt_viewer.html','designer_adapters.js','workflow_adapter.js','bbox_metadata.js','bbox_view.js')) {
             if (-not (Test-Path "$resources/$name")) { throw "Missing packaged resource: $name" }
             if ((Get-Item "$resources/$name").Length -eq 0) { throw "Empty packaged resource: $name" }
           }

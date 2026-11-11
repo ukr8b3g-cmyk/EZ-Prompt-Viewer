@@ -1,15 +1,17 @@
 /* Pure, conservative ComfyUI workflow -> API graph adapter. No node execution. */
 (function (root, factory) {
   'use strict';
-  const api = factory();
+  const api = factory(typeof module === 'object' && module.exports ? require('./bbox_metadata.js') : root.BBoxMetadata);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.WorkflowAdapter = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (BBoxMetadata) {
   'use strict';
+  const bboxWidgets = BBoxMetadata?.widgets || {};
 
   // Positional layouts are explicit node contracts, never a scan for plausible prose.
   // null entries are frontend-only controls (e.g. seed control_after_generate).
   const WIDGETS = Object.freeze({
+    ...bboxWidgets,
     H3CharacterSheetDesigner: ['state_json'],
     H3CharacterSheetDesignerReference: ['state_json', 'use_layout_image', 'style'],
     QwenImage21CharacterSheetDesigner: ['state_json', 'use_layout_image', 'style'],
@@ -64,6 +66,7 @@
     ImageFromBatch: ['batch_index', 'length'],
     LoadImage: ['image', null],
     SaveImage: ['filename_prefix'],
+    SaveAnimatedWEBP: ['filename_prefix', 'fps', 'lossless', 'quality', 'method'],
     SaveImageAdvanced: ['filename_prefix', 'format', 'bit_depth', 'color_space'],
     PreviewImage: [],
     PreviewAny: [],
@@ -213,6 +216,10 @@
       if (named && own(named, name)) return { found: true, value: named[name], kind: 'named-widget' };
       const index = schema.indexOf(name);
       if (Array.isArray(node.widgets_values) && index < node.widgets_values.length) return { found: true, value: node.widgets_values[index], kind: 'widget' };
+      const snapshot = own(bboxWidgets, node.type) && (node.properties?.k2cfCanvasState || node.properties?.k2cfPromptState || node.properties?.k2cfEffectState);
+      if (Array.isArray(snapshot?.widgets_values) && index < snapshot.widgets_values.length) {
+        return { found: true, value: snapshot.widgets_values[index], kind: 'widget-snapshot' };
+      }
       return { found: false };
     }
     function literal(value, where) {

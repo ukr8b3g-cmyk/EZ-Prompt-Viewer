@@ -6,7 +6,13 @@ EZ Prompt Viewer は、画像ファイルに保存された ComfyUI / A1111 の�
 
 画像はローカル環境で処理されます。
 
-現在のバージョン: **v1.2.1**
+現在のバージョン: **v1.3.0**
+
+## v1.3.0 主な変更
+
+- 画像に保存されたComfyUIの生成経路から、Krea2・MOSSのBBox情報を取得。サブグラフ内にも対応
+- シーン・背景、枠ごとの原文・設定・座標形式を表示。MOSSの同色複数枠も個別に表示
+- 「原文をコピー」と「BBox情報をコピー」を追加。保存データの出所と、生成時の最終本文が未保存かどうかを表示
 
 ## v1.2.1 主な変更
 
@@ -41,8 +47,8 @@ EZ Prompt Viewer は、画像ファイルに保存された ComfyUI / A1111 の�
 
 ## ダウンロード
 
-- [EZ Prompt Viewer v1.2.1 Release](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/tag/v1.2.1)
-- [Windows インストーラ (EXE)](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/download/v1.2.1/EZ-Prompt-Viewer-Setup.exe)
+- [EZ Prompt Viewer v1.3.0 Release](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/tag/v1.3.0)
+- [Windows インストーラ (EXE)](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/download/v1.3.0/EZ-Prompt-Viewer-Setup.exe)
 
 旧バージョンは [Releases ページ](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases) から引き続き取得できます。
 

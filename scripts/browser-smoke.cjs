@@ -53,8 +53,31 @@ if(!process.env.ELECTRON_APP_PATH&&!executablePath)throw new Error('Set CHROME_P
     assert.equal(await page.locator('#lightbox').getAttribute('aria-hidden'),'true');
     assert.equal(await page.locator('#lightboxImage').getAttribute('src'),null);
   }
+  for (const family of ['Krea2', 'MOSS']) {
+    const isMoss = family === 'MOSS';
+    const first = { id: 'first', slot: 'red', x1: 16, y1: 32, x2: 224, y2: 288, bbox: [16, 32, 224, 288] };
+    const original = '  Original 赤\nSecond line  ';
+    const boxes = isMoss ? [{ ...first, promptData: { prompt: original, type: 'character' } },
+      { ...first, id: 'second', promptData: { prompt: 'Second red box', type: 'text' } }] : [first];
+    const bboxGraph = {
+      ...graph(['3', 0]),
+      3: { class_type: isMoss ? 'MOSSFromKrea2' : 'Krea2ElementJSONExportV1', inputs: { framing_data: ['4', 0], prompt_ui_data: ['5', 0] } },
+      4: { class_type: isMoss ? 'MOSSSharedCanvas' : 'Krea2ElementFramingV1Canvas', inputs: { width: 512, height: 512, layout_data: JSON.stringify({ boxes }) } },
+      5: { class_type: isMoss ? 'MOSSSharedPrompter' : 'Krea2ElementFramingV1Prompt', inputs: { red_prompt: original } },
+    };
+    await load(`${family}-bbox.png`, png('prompt', Buffer.from(JSON.stringify(bboxGraph))));
+    await page.waitForFunction(name => document.querySelector('#bboxTitle').textContent === name, `${family} BBox`);
+    assert.equal(await page.locator('#bboxPanel').isVisible(), true);
+    const firstCard = page.locator('[data-bbox-key="box:first"]');
+    assert.equal(await firstCard.locator('.bbox-original').textContent(), original);
+    assert.match(await firstCard.locator('.bbox-fields').textContent(), /16, 32, 224, 288/);
+    assert.equal(await firstCard.getByRole('button').count(), 1);
+    assert.equal(await page.locator('[data-bbox-key="box:second"]').count(), isMoss ? 1 : 0);
+    assert.match(await page.locator('#positiveText').textContent(), /最終プロンプトは保存されていません/);
+  }
   await load('metadata-free.png',png(null,Buffer.alloc(0)));
   await page.waitForFunction(()=>document.querySelector('#status').classList.contains('warn'));
+  assert.equal(await page.locator('#bboxPanel').isHidden(), true);
   await page.locator('#clearAll').click();
   assert.equal(await page.locator('#positiveText').textContent(),'');
   assert.equal(await page.locator('#preview').getAttribute('src'),null);

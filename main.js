@@ -1,6 +1,11 @@
-const { app, BrowserWindow, shell } = require("electron");
+const { app, BrowserWindow, clipboard, ipcMain, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
+const { pathToFileURL } = require("node:url");
+const productName = "EZ Prompt Viewer";
+
+app.setName(productName);
+app.setAppUserModelId("local.ez-prompt-viewer");
 
 function getViewerPath() {
   const packagedPath = path.join(process.resourcesPath, "avif_prompt_viewer.html");
@@ -18,24 +23,26 @@ function getIconPath() {
   return path.join(__dirname, "assets", "icon.ico");
 }
 
-function createWindow() {
+function createWindow({ show = true, viewerPath = getViewerPath() } = {}) {
   const win = new BrowserWindow({
     width: 1280,
     height: 860,
     minWidth: 980,
     minHeight: 680,
     backgroundColor: "#0f1110",
-    title: "EZ Prompt Viewer",
+    title: productName,
+    show,
     icon: getIconPath(),
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
     }
   });
 
-  win.loadFile(getViewerPath());
+  win.loadFile(viewerPath);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     try {
@@ -48,16 +55,31 @@ function createWindow() {
     }
     return { action: "deny" };
   });
+  return win;
 }
 
-app.whenReady().then(() => {
-  createWindow();
-
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+function registerClipboard(viewerPath = getViewerPath()) {
+  const viewerUrl = pathToFileURL(viewerPath).href;
+  ipcMain.handle("viewer:write-clipboard-text", (event, text) => {
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame || event.senderFrame.url !== viewerUrl ||
+        typeof text !== "string" || text.length > 32 * 1024 * 1024) throw new Error("Invalid clipboard request");
+    return clipboard.writeText(text);
   });
-});
+}
 
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
-});
+if (require.main === module) {
+  app.whenReady().then(() => {
+    registerClipboard();
+    createWindow();
+
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
+
+  app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") app.quit();
+  });
+}
+
+module.exports = { createWindow, registerClipboard };

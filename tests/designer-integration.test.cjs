@@ -37,9 +37,9 @@ test('Designer numeric and image ports are never negative prompt outputs',()=>{
 test('a genuine metadata-free synthetic PNG cannot reconstruct prompt text',()=>{
   const r=parserContext().parseMetadata(png(null,Buffer.alloc(0)),{name:'metadata-free.png'});assert.equal(r.positive,'');assert.equal(r.records.length,0);assert.equal(r.provenance,null);
 });
-test('settings-only generic workflow cannot suppress existing Krea reconstruction',()=>{
+test('unconnected Krea widgets are not presented as the generated prompt',()=>{
   const c=parserContext();const workflow={nodes:[{id:1,type:'Krea2ElementFramingV1Prompt',widgets_values:['saved layout description']},{id:2,type:'Krea2ElementFramingV1Canvas',widgets_values:[1024,1024,null,'{"boxes":[]}']},{id:3,type:'KSampler',widgets_values:[1,'fixed',20,7,'euler','normal',1]}],links:[]};
-  const r=c.normalizeRecords([{label:'PNG workflow',value:workflow}]);assert.equal(JSON.parse(r.positive).high_level_description,'saved layout description');
+  const r=c.normalizeRecords([{label:'PNG workflow',value:workflow}]);assert.equal(r.positive,'');assert.equal(r.bbox.length,0);
 });
 for(const file of fixtures)test(`${file}: active linked state and options compile without stale fallback`,()=>{
   const workflow=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/workflows',file)));const api=Workflow.toGraph(workflow).graph;

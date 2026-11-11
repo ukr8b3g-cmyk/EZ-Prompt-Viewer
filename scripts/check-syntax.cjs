@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-for (const file of ['main.js','designer_adapters.js','workflow_adapter.js']) {
+for (const file of ['main.js','preload.js','designer_adapters.js','bbox_metadata.js','bbox_view.js','workflow_adapter.js']) {
   if (!fs.existsSync(file)) throw new Error(`Missing runtime file: ${file}`);
   new vm.Script(fs.readFileSync(file,'utf8'),{filename:file});
 }

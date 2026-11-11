@@ -4,7 +4,13 @@
 
 EZ Prompt Viewer is a local Windows desktop app for viewing prompt and generation metadata stored in image files. Images are processed locally on your machine.
 
-Current version: **v1.2.1**
+Current version: **v1.3.0**
+
+## v1.3.0 Highlights
+
+- Read Krea2 and MOSS BBox metadata from the saved ComfyUI generation path, including nested subgraphs.
+- View scene, background, original per-box prompts, saved settings, and coordinate formats. MOSS keeps boxes of the same color separate.
+- Use **Copy Original** for a box prompt or **Copy BBox Data** for the full layout. The viewer identifies the source and indicates when the final generation prompt was not saved.
 
 ## v1.2.1 Highlights
 
@@ -38,8 +44,8 @@ Reconstructed text is labelled explicitly. It does not prove the exact prompt ex
 
 ## Download
 
-- [EZ Prompt Viewer v1.2.1 Release](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/tag/v1.2.1)
-- [Windows Installer (EXE)](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/download/v1.2.1/EZ-Prompt-Viewer-Setup.exe)
+- [EZ Prompt Viewer v1.3.0 Release](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/tag/v1.3.0)
+- [Windows Installer (EXE)](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/download/v1.3.0/EZ-Prompt-Viewer-Setup.exe)
 
 Older releases remain available from the [Releases page](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases).
 

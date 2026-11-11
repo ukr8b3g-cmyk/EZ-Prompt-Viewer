@@ -1115,6 +1115,27 @@
       outline: none;
     }
 
+    .bbox-panel[hidden] { display: none; }
+    .bbox-panel .bbox-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .bbox-heading h2 { margin: 0; font-size: 14px; }
+    .bbox-layout, .bbox-card { min-width: 0; padding: 6px 0; border-top: 1px solid var(--line); }
+    .bbox-layout > h3 { margin: 0 0 4px; font-size: 13px; }
+    .bbox-layout summary { cursor: pointer; overflow-wrap: anywhere; font-size: 13px; }
+    .bbox-body { margin: 5px 0 3px 12px; }
+    .bbox-body > .copy-btn { margin: 5px 0; }
+    .bbox-fields { margin: 4px 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 8px; font-size: 12px; }
+    .bbox-fields dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+    .bbox-fields dt { overflow-wrap: anywhere; max-width: 14ch; }
+    .bbox-note { font-size: 12px; color: var(--muted); }
+    .bbox-dot { display: inline-block; width: .6em; height: .6em; border-radius: 50%; background: var(--box-color); }
+    .bbox-panel summary:focus-visible, .bbox-panel button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
     .meta-chips {
       display: flex;
       gap: 6px;
@@ -1350,6 +1371,14 @@
             </div>
           </div>
 
+          <section id="bboxPanel" class="prompt-block bbox-panel" aria-labelledby="bboxTitle" hidden>
+            <div class="bbox-heading">
+              <h2 id="bboxTitle">BBox</h2>
+              <button id="bboxCopyAll" class="copy-btn" type="button" data-bbox-copy="0"></button>
+            </div>
+            <div id="bboxLayouts"></div>
+          </section>
+
           <div class="prompt-block">
             <div class="prompt-row">
               <h2 data-i18n="negative">ネガティブプロンプト</h2>
@@ -1407,6 +1436,8 @@
   </div>
 
   <script src="designer_adapters.js"></script>
+  <script src="bbox_metadata.js"></script>
+  <script src="bbox_view.js"></script>
   <script src="workflow_adapter.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
@@ -1416,11 +1447,12 @@
     const utf16beDecoder = new TextDecoder("utf-16be", { fatal: false });
     const defaultTheme = "blue";
     const defaultThemeVersion = "20260619-blue-default";
-    const appVersion = "1.2.1";
+    const appVersion = "1.3.0";
     const supportedImageMimeTypes = new Set(["image/avif", "image/png", "image/jpeg", "image/jpg", "image/webp"]);
     let currentLang = "en";
     let formatApplied = false;
     let lastParsed = null;
+    let bboxCopies = [];
     let lastFile = null;
     let lastDetectedType = "";
     // File identity avoids name/size collisions; cap metadata retention per folder.
@@ -1905,6 +1937,10 @@
       status: $("status"),
       summary: $("summaryList"),
       positive: $("positiveText"),
+      bboxPanel: $("bboxPanel"),
+      bboxTitle: $("bboxTitle"),
+      bboxLayouts: $("bboxLayouts"),
+      bboxCopyAll: $("bboxCopyAll"),
       negative: $("negativeText"),
       settings: $("settingsText"),
       settingsChips: $("settingsChips"),
@@ -2059,6 +2095,11 @@
 
     els.civitaiLookup.addEventListener("click", () => lookupCivitaiResources());
 
+    els.bboxPanel.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-bbox-copy]");
+      if (button && els.bboxPanel.contains(button)) void copyText(button, bboxCopies[Number(button.dataset.bboxCopy)], true);
+    });
+
     function clearAll() {
       if (previewObjectUrl) {
         URL.revokeObjectURL(previewObjectUrl);
@@ -2082,6 +2123,7 @@
       els.status.textContent = t("statusEmpty");
       els.summary.innerHTML = "";
       els.positive.textContent = "";
+      renderBBox([]);
       els.negative.textContent = "";
       els.settings.textContent = "";
       els.settingsChips.innerHTML = "";
@@ -2452,6 +2494,7 @@
         .join("");
 
       renderEditableText();
+      renderBBox(parsed.bbox || []);
       if (civitaiResults) els.civitaiResources.innerHTML = civitaiResults.map(renderCivitaiResult).join("");
       else renderCivitaiCandidates(parsed);
     }
@@ -2486,6 +2529,20 @@
 
     function t(key) {
       return i18n[currentLang]?.[key] || i18n.en[key] || key;
+    }
+
+    function renderBBox(entries) {
+      els.bboxPanel.hidden = !entries.length;
+      if (!entries.length) {
+        els.bboxLayouts.innerHTML = "";
+        bboxCopies = [];
+        return;
+      }
+      const view = BBoxView.render(entries, currentLang, escapeHtml);
+      els.bboxTitle.textContent = view.title;
+      els.bboxCopyAll.textContent = view.copyLabel;
+      els.bboxLayouts.innerHTML = view.html;
+      bboxCopies = view.copies;
     }
 
     function setTheme(theme) {
@@ -2524,7 +2581,8 @@
       renderedText = {};
       for (const key of ["positive", "negative", "settings"]) {
         const value = editableText[key];
-        const text = value === null ? t(`${key}Missing`)
+        const text = value === null ? (key === "positive" && lastParsed?.bbox?.length
+          ? BBoxView.language(currentLang).finalMissing : t(`${key}Missing`))
           : formatApplied && key !== "settings" ? formatPromptText(value) : value;
         els[key].textContent = text;
         renderedText[key] = text;
@@ -2630,6 +2688,7 @@
       if (normalized.positive) detected.push("Positive");
       if (normalized.negative) detected.push("Negative");
       if (normalized.settings) detected.push("Settings");
+      if (normalized.bbox.length) detected.push("BBox");
       if (normalized.prompt) detected.push("ComfyUI prompt");
       if (normalized.workflow) detected.push("ComfyUI workflow");
       if (normalized.a1111) detected.push("A1111 parameters");
@@ -2906,7 +2965,7 @@
     }
 
     function normalizeRecords(records) {
-      const result = { prompt: "", workflow: "", a1111: "", positive: "", negative: "", settings: "", xmp: "", exif: "", provenance: null, warnings: [] };
+      const result = { prompt: "", workflow: "", a1111: "", positive: "", negative: "", settings: "", xmp: "", exif: "", provenance: null, warnings: [], bbox: [] };
       const candidates = [];
       const ordered = records.map((record, index) => ({record, index, priority: recordPriority(record)}))
         .sort((a, b) => b.priority - a.priority || a.index - b.index);
@@ -2927,7 +2986,7 @@
           const data = extractComfyPromptData(graph);
           const compilers = (data.provenance || []).map(({compilerVersion, compilerSource, kind}) => ({compilerVersion, source: compilerSource, kind}));
           const reconstructed = compilers.some(item => item.kind === "reconstructed");
-          candidates.push({ ...data, prompt: pretty(graph), score: 500 + priority, index,
+          candidates.push({ ...data, bboxSource: "api", prompt: pretty(graph), score: 500 + priority, index,
             provenance: { kind: reconstructed ? "reconstructed" : "saved-graph", source: record.label, encoding: record.encoding || null, compilers },
             warnings: [...(data.warnings || []), ...(reconstructed ? ["Designer text is reconstructed with the pinned compiler; metadata does not verify the compiler used at image generation."] : [])] });
           return true;
@@ -2938,17 +2997,12 @@
           if (typeof WorkflowAdapter !== "undefined") {
             const adapted = WorkflowAdapter.toGraph(workflow);
             const data = extractComfyPromptData(adapted.graph);
-            if (data.positiveResolved || data.negativeResolved || data.positive || data.negative || data.settings || data.warnings.length) {
+            if (data.positiveResolved || data.negativeResolved || data.positive || data.negative || data.settings || data.warnings.length || data.bbox.length) {
               const compilers = (data.provenance || []).map(({compilerVersion, compilerSource, kind}) => ({compilerVersion, source: compilerSource, kind}));
-              candidates.push({ ...data, score: (data.positiveResolved || data.positive || data.negative ? 300 : 200) + priority, index,
+              candidates.push({ ...data, bboxSource: "workflow", score: (data.positiveResolved || data.positive || data.negative ? 300 : 200) + priority, index,
                 provenance: { kind: "workflow-reconstructed", source: record.label, compilers },
                 warnings: [...adapted.warnings, ...data.warnings, "Workflow reconstruction describes saved state, not a verified snapshot of generated prompt output."] });
             } else result.warnings.push(...adapted.warnings);
-          }
-          if (looksLikeKrea2WorkflowObject(workflow)) {
-            const data = extractKrea2PromptData(workflow);
-            candidates.push({ ...data, score: 250 + priority, index,
-              provenance: { kind: "reconstructed", source: record.label, compiler: "Krea2 workflow adapter" }, warnings: [] });
           }
         };
         const graphFound = addGraph(parsed) || addGraph(parsed?.prompt);
@@ -2969,6 +3023,14 @@
       // A candidate is a complete record, never a field-by-field mixture of images/encodings.
       candidates.sort((a, b) => b.score - a.score || a.index - b.index);
       const selected = candidates[0];
+      const apiBBox = candidates.find(candidate => candidate.bboxSource === "api")?.bbox || [];
+      const workflowBBox = candidates.find(candidate => candidate.bboxSource === "workflow")?.bbox || [];
+      for (const layout of apiBBox) {
+        const alternate = workflowBBox.find(value => value.id === layout.id && value.kind === layout.kind);
+        result.bbox.push({ layout, source: "api", alternate: alternate && JSON.stringify(alternate) !== JSON.stringify(layout) ? alternate : null });
+      }
+      // Without a matching export ID a workflow layout is only attributable when the saved graph has no BBox path.
+      if (!apiBBox.length) for (const layout of workflowBBox) result.bbox.push({ layout, source: "workflow", alternate: null });
       if (selected) {
         for (const key of ["positive", "negative", "settings"]) result[key] = selected[key] || "";
         if (selected.prompt) result.prompt = selected.prompt;
@@ -2998,227 +3060,6 @@
     function looksLikeComfyGraphObject(value) {
       if (!value || typeof value !== "object" || Array.isArray(value)) return false;
       return Object.values(value).some((node) => node && typeof node === "object" && node.class_type && node.inputs);
-    }
-
-    function looksLikeKrea2WorkflowObject(value) {
-      return Boolean(value && Array.isArray(value.nodes) && value.nodes.some((node) =>
-        node && (
-          node.type === "Krea2ElementFramingV1Prompt" ||
-          node.type === "Krea2ElementFramingV1Canvas" ||
-          node.type === "Krea2ElementJSONExportV1"
-        )
-      ));
-    }
-
-    function extractKrea2PromptData(workflow) {
-      const nodes = Array.isArray(workflow.nodes) ? workflow.nodes : [];
-      const promptNode = nodes.find((node) => node.type === "Krea2ElementFramingV1Prompt");
-      const canvasNode = nodes.find((node) => node.type === "Krea2ElementFramingV1Canvas");
-      const exportNode = nodes.find((node) => node.type === "Krea2ElementJSONExportV1");
-      if (!promptNode) return { positive: "", negative: "", settings: "" };
-
-      const promptValues = promptNode.widgets_values || [];
-      const canvasValues = canvasNode?.widgets_values || [];
-      const exportValues = exportNode?.widgets_values || [];
-      const bboxMode = exportValues[0] || "normalized_1000";
-      const width = Number(canvasValues[0]) || 1024;
-      const height = Number(canvasValues[1]) || 1024;
-      const layout = tryJson(canvasValues[3]) || {};
-      const boxes = Array.isArray(layout.boxes) ? [...layout.boxes].sort((a, b) => (a.z || 0) - (b.z || 0)) : [];
-      const slotData = {
-        red: { slot: "red", prompt: promptValues[1], type: promptValues[6], framing: promptValues[13], angle: promptValues[18] },
-        blue: { slot: "blue", prompt: promptValues[2], type: promptValues[7], framing: promptValues[14], angle: promptValues[19] },
-        yellow: { slot: "yellow", prompt: promptValues[3], type: promptValues[8], framing: promptValues[15], angle: promptValues[20] },
-        green: { slot: "green", prompt: promptValues[4], type: promptValues[9], framing: promptValues[16], angle: promptValues[21] },
-        magenta: { slot: "magenta", prompt: promptValues[5], type: promptValues[10], framing: promptValues[17], angle: promptValues[22] },
-      };
-      const elements = [];
-      for (const box of boxes) {
-        const slot = String(box?.slot || "").toLowerCase();
-        const data = resolveKrea2SlotData(slotData, slot);
-        const content = String(data?.prompt || "").trim();
-        if (!data || !content) continue;
-        const bbox = krea2OutputBbox(box, width, height, bboxMode);
-        if (!bbox.length) continue;
-        const type = String(data.type || "obj").toLowerCase() === "text" ? "text" : "obj";
-        if (type === "text") {
-          const split = splitKrea2VisibleText(content);
-          if (!split.text) continue;
-          elements.push({
-            type: "text",
-            slot,
-            prompt_slot: data.slot,
-            bbox,
-            text: split.text,
-            desc: appendKrea2PositionHint(split.desc, box),
-          });
-        } else {
-          elements.push({
-            type: "obj",
-            slot,
-            prompt_slot: data.slot,
-            bbox,
-            desc: appendKrea2PositionHint(content, box),
-          });
-        }
-      }
-
-      const negative = extractKrea2Negative(nodes);
-      const camera = tryJson(canvasValues[4]) || {};
-      const krea2Info = extractKrea2BboxInfo(nodes, slotData, boxes, width, height, bboxMode);
-      const settings = [
-        `Size: ${width}x${height}`,
-        camera.iso ? `ISO: ${camera.iso}` : "",
-        camera.shutter ? `Shutter: ${camera.shutter}` : "",
-        camera.aperture ? `Aperture: ${camera.aperture}` : "",
-        camera.focal_length ? `Focal length: ${camera.focal_length}` : "",
-        krea2Info,
-      ].filter(Boolean).join(", ");
-      const positive = {
-        aspect_ratio: krea2AspectRatio(width, height),
-        high_level_description: String(promptValues[0] || "").trim(),
-        compositional_deconstruction: {
-          background: "",
-          elements,
-        },
-      };
-      return {
-        positive: JSON.stringify(positive, null, 2),
-        negative,
-        settings,
-      };
-    }
-
-    function resolveKrea2SlotData(slotData, slot) {
-      const data = slotData[slot];
-      if (String(data?.prompt || "").trim()) return data;
-
-      const filledSlots = Object.values(slotData).filter((item) => String(item?.prompt || "").trim());
-      return filledSlots.length === 1 ? filledSlots[0] : data;
-    }
-
-    function extractKrea2BboxInfo(nodes, slotData, boxes, width, height, bboxMode) {
-      const lines = [];
-      const slotLines = [];
-      for (const box of boxes) {
-        const slot = String(box?.slot || "").toLowerCase();
-        const data = resolveKrea2SlotData(slotData, slot);
-        const prompt = String(data?.prompt || "").trim();
-        if (!prompt) continue;
-        const parts = [`${slot.toUpperCase()} bbox: ${krea2OutputBbox(box, width, height, bboxMode).join(", ")}`];
-        if (data.slot && data.slot !== slot) parts.push(`prompt slot: ${data.slot.toUpperCase()}`);
-        parts.push(`prompt: ${prompt}`);
-        const framing = String(data.framing || "").trim();
-        const angle = String(data.angle || "").trim();
-        if (framing && framing !== "Auto") parts.push(`framing: ${framing}`);
-        if (angle && angle !== "Auto") parts.push(`angle: ${angle}`);
-        slotLines.push(parts.join(" / "));
-      }
-      if (slotLines.length) lines.push(`Krea2 BBOX: ${slotLines.join(" | ")}`);
-
-      const pose = extractKrea2PoseInfo(nodes);
-      if (pose) lines.push(`Pose preset: ${pose}`);
-
-      const effect = extractKrea2EffectInfo(nodes, "Krea2BBOXPromptEffect", "Prompt effect");
-      if (effect) lines.push(effect);
-
-      const background = extractKrea2EffectInfo(nodes, "Krea2BackgroundEffect", "Background");
-      if (background) lines.push(background);
-
-      return lines.join("\n");
-    }
-
-    function extractKrea2PoseInfo(nodes) {
-      const node = nodes.find((item) => item?.type === "Krea2BBOXPoseGestureInjectorV1");
-      const values = node?.widgets_values || [];
-      if (!node || values[0] === false) return "";
-      const labels = [
-        "target", "human", "base", "hands", "right hand", "left hand", "torso",
-        "gaze", "head", "lower body", "sitting/lying", "performance", "pair",
-        "strength", "stabilizer", "merge", "sitting", "lying"
-      ];
-      const parts = [];
-      for (let i = 1; i <= labels.length; i++) {
-        const value = String(values[i] || "").trim();
-        if (!value || /^(None\b|なし)/i.test(value)) continue;
-        parts.push(`${labels[i - 1]}=${value}`);
-      }
-      return parts.join(", ");
-    }
-
-    function extractKrea2EffectInfo(nodes, type, label) {
-      const node = nodes.find((item) => item?.type === type);
-      const values = node?.widgets_values || [];
-      if (!node || values[1] === false) return "";
-      const category = String(values[2] || "").trim();
-      const preset = String(values[3] || "").trim();
-      const mode = String(values[4] || "").trim();
-      const custom = String(values[5] || "").trim();
-      const boost = String(values[6] || "").trim();
-      const parts = [];
-      if (category) parts.push(`category=${category}`);
-      if (preset) parts.push(`preset=${preset}`);
-      if (mode) parts.push(`mode=${mode}`);
-      if (boost) parts.push(`style boost=${boost}`);
-      if (custom && (mode === "Custom" || mode === "Custom Preset" || preset === "Custom Preset")) parts.push(`custom=${custom}`);
-      return parts.length ? `${label}: ${parts.join(", ")}` : "";
-    }
-
-    function extractKrea2Negative(nodes) {
-      const negatives = [];
-      for (const node of nodes) {
-        const label = `${node?.type || ""} ${node?.title || ""}`.toLowerCase();
-        const text = String(node?.widgets_values?.[0] || "").trim();
-        if (text && /negative/.test(label)) negatives.push(normalizePromptText(text));
-      }
-      return [...new Set(negatives)].join("\n\n").trim();
-    }
-
-    function krea2OutputBbox(box, width, height, mode) {
-      const pixelBbox = krea2BoxToPixels(box, width, height);
-      if (mode === "pixel") return pixelBbox;
-      return [
-        Math.round(pixelBbox[0] / width * 1000),
-        Math.round(pixelBbox[1] / height * 1000),
-        Math.round(pixelBbox[2] / width * 1000),
-        Math.round(pixelBbox[3] / height * 1000),
-      ];
-    }
-
-    function krea2BoxToPixels(box, width, height) {
-      if (!box || typeof box !== "object") return [];
-      if (Array.isArray(box.bbox) && box.bbox.length >= 4) return box.bbox.slice(0, 4).map((value) => Math.round(Number(value) || 0));
-      return [
-        Math.round(Number(box.nx1 || 0) * width),
-        Math.round(Number(box.ny1 || 0) * height),
-        Math.round(Number(box.nx2 || 0) * width),
-        Math.round(Number(box.ny2 || 0) * height),
-      ];
-    }
-
-    function appendKrea2PositionHint(desc, box) {
-      const hint = String(box?.position_hint || "").trim();
-      return hint ? `${desc}, ${hint}` : desc;
-    }
-
-    function splitKrea2VisibleText(value) {
-      const parts = String(value || "").split("|");
-      return {
-        text: parts[0].trim(),
-        desc: parts.slice(1).join("|").trim(),
-      };
-    }
-
-    function krea2AspectRatio(width, height) {
-      const divisor = gcd(width, height);
-      return `${width / divisor}:${height / divisor}`;
-    }
-
-    function gcd(a, b) {
-      a = Math.abs(Number(a) || 1);
-      b = Math.abs(Number(b) || 1);
-      while (b) [a, b] = [b, a % b];
-      return a || 1;
     }
 
     function extractComfyPromptData(graph) {
@@ -3333,6 +3174,14 @@
       else if (fallbackSettings.Denoise != null) settings.Denoise = fallbackSettings.Denoise;
       if (size) settings.Size = size;
 
+      const saveNodes = Object.entries(graph || {}).filter(([, node]) =>
+        /^save.*(?:image|webp|png|jpeg|avif)/i.test(String(node?.class_type || "")) && parseComfyReference(node.inputs?.images ?? node.inputs?.image));
+      const savedImageGraph = saveNodes.length ? collectComfyActiveGraph(graph, saveNodes.map(([id]) => [id, 0])) : graph;
+      const bboxRoots = samplerEntries.filter(([id]) => Object.prototype.hasOwnProperty.call(savedImageGraph, id))
+        .map(([, node]) => comfySamplerInputs(graph, node).positive);
+      const bbox = BBoxMetadata.extract(graph, bboxRoots, { activeInputs: activeComfyInputs, scalar: resolveComfyScalarValue });
+      if (!settings.Size && bbox.length === 1 && bbox[0].width && bbox[0].height) settings.Size = `${bbox[0].width}x${bbox[0].height}`;
+
       return {
         positive: positives.join("\n\n").trim(),
         negative: negatives.join("\n\n").trim(),
@@ -3341,6 +3190,7 @@
         negativeResolved,
         provenance: promptProvenance,
         warnings,
+        bbox,
       };
     }
 
@@ -3411,6 +3261,8 @@
       if (!node || typeof node !== "object") return { resolved: false, text: "" };
       const inputs = node.inputs || {};
       const classType = String(node.class_type || "");
+
+      if (BBoxMetadata.isAssembler(node)) return { resolved: false, text: "" };
 
       if (typeof DesignerAdapters !== "undefined" && DesignerAdapters.supports(node)) {
         const designer = resolveComfyDesignerOutput(graph, node, outputSlot, seen);
@@ -3912,24 +3764,34 @@
       copyText(button, $(id).textContent || "");
     }
 
-    async function copyText(button, text) {
-      const clean = text.replace(/\([^)]* not found\)/gi, "").trim();
+    async function copyText(button, text, exact = false) {
+      if (typeof text !== "string") return;
+      const clean = exact ? text : text.replace(/\([^)]* not found\)/gi, "").trim();
       if (!clean) return;
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(clean);
-      } else {
-        const area = document.createElement("textarea");
-        area.value = clean;
-        area.style.position = "fixed";
-        area.style.opacity = "0";
-        document.body.appendChild(area);
-        area.select();
-        document.execCommand("copy");
-        area.remove();
-      }
       const original = button.textContent;
-      button.textContent = t("copied");
-      button.classList.add("done");
+      try {
+        if (window.viewerClipboard) {
+          await window.viewerClipboard.writeText(clean);
+        } else if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(clean);
+        } else {
+          const area = document.createElement("textarea");
+          area.value = clean;
+          area.style.position = "fixed";
+          area.style.opacity = "0";
+          document.body.appendChild(area);
+          try {
+            area.select();
+            if (!document.execCommand("copy")) throw new Error("Copy failed");
+          } finally {
+            area.remove();
+          }
+        }
+        button.textContent = t("copied");
+        button.classList.add("done");
+      } catch {
+        button.textContent = currentLang === "ja" ? "コピーできませんでした" : "Copy failed";
+      }
       setTimeout(() => {
         button.textContent = original;
         button.classList.remove("done");
