@@ -31,6 +31,7 @@ function fresh() {
         toggle(v, force) { count(v); if (force ?? !values.has(v)) { values.add(v); return true; } values.delete(v); return false; },
       };
     }
+    get firstElementChild() { return this.children[0] || null; }
     addEventListener(event, fn) { if (!this.listeners.has(event)) this.listeners.set(event, []); this.listeners.get(event).push(fn); }
     setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'src') this.src = v; }
     getAttribute(k) { return this.attrs[k] ?? null; }
@@ -76,6 +77,8 @@ function fresh() {
   const fetchPending = [], storage = new Map();
   const sandbox = {
     document, window, navigator: { language: 'en' },
+    IntersectionObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
+    ResizeObserver: class { observe() {} },
     localStorage: { getItem: k => storage.get(k) || null, setItem: (k, v) => storage.set(k, v) },
     TextDecoder, TextEncoder, Uint8Array, Blob, AbortController,
     URL: {

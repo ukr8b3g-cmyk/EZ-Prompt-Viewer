@@ -192,7 +192,7 @@ test('UI performance: thumbnail listeners are delegated and selection touches at
   const folder = h.nodes.get('folderList');
   assert.equal(folder.buttons.reduce((n, b) => n + (b.listeners.get('click')?.length || 0), 0), 0);
   assert.equal(folder.listeners.get('click')?.length, 1);
-  assert.equal([...folder.innerHTML.matchAll(/loading="lazy"/g)].length, 1000);
+  assert.doesNotMatch(folder.innerHTML, /<img[^>]+src=/, 'offscreen thumbnail URLs are not created when a folder opens');
   assert.equal([...folder.innerHTML.matchAll(/decoding="async"/g)].length, 1000);
   await h.api.loadFolderIndex(0); await flush(); const before = h.stats.activeToggles;
   await folder.buttons[5].children[0].click(); await flush();

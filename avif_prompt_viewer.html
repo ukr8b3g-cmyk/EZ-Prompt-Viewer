@@ -529,6 +529,7 @@
     }
 
     .folder-thumb img {
+      display: block;
       width: 100%;
       aspect-ratio: 1;
       max-height: none;
@@ -1447,7 +1448,7 @@
     const utf16beDecoder = new TextDecoder("utf-16be", { fatal: false });
     const defaultTheme = "blue";
     const defaultThemeVersion = "20260619-blue-default";
-    const appVersion = "1.3.0";
+    const appVersion = "1.3.1";
     const supportedImageMimeTypes = new Set(["image/avif", "image/png", "image/jpeg", "image/jpg", "image/webp"]);
     let currentLang = "en";
     let formatApplied = false;
@@ -1460,7 +1461,8 @@
     const PARSED_FILE_CACHE_BYTE_LIMIT = 8 * 1024 * 1024;
     const parsedFileCache = new Map();
     let parsedFileCacheBytes = 0;
-    let folderThumbUrls = [];
+    const nearbyFolderThumbnails = new Map();
+    let renderingFolderThumbnails = false;
     let folderFiles = [];
     let folderThumbButtons = [];
     let activeFolderThumb = null;
@@ -1949,6 +1951,14 @@
       civitaiResources: $("civitaiResources"),
     };
 
+    const folderThumbnailObserver = new IntersectionObserver(updateNearbyFolderThumbnails, {
+      // Include a small margin inside the scrolling list as well as the window.
+      scrollMargin: "75px 0px",
+      rootMargin: "75px 0px",
+    });
+    new ResizeObserver(refreshFolderThumbnails).observe(els.folderList);
+    window.addEventListener("resize", refreshFolderThumbnails);
+
     els.languageSelect.addEventListener("change", () => {
       setLanguage(els.languageSelect.value);
     });
@@ -2146,8 +2156,9 @@
     function clearFolderList() {
       invalidateSelection();
       stopSlideshow();
-      folderThumbUrls.forEach((url) => URL.revokeObjectURL(url));
-      folderThumbUrls = [];
+      folderThumbnailObserver.disconnect();
+      folderThumbnailObserver.takeRecords();
+      for (const image of nearbyFolderThumbnails.keys()) releaseFolderThumbnail(image);
       folderFiles = [];
       folderThumbButtons = [];
       activeFolderThumb = null;
@@ -2231,6 +2242,7 @@
       els.thumbnailSize.value = String(folderThumbSize);
       els.thumbnailSizeValue.textContent = `${folderThumbSize}px`;
       if (save) localStorage.setItem("avifPromptViewerThumbnailSize", String(folderThumbSize));
+      refreshFolderThumbnails();
     }
 
     function loadFolderFiles(files) {
@@ -2246,19 +2258,119 @@
       els.folderPanel.hidden = false;
       els.folderCount.textContent = t("folderCount").replace("{count}", images.length);
       els.folderList.innerHTML = images.map((file, index) => {
-        const url = URL.createObjectURL(file);
-        folderThumbUrls.push(url);
         const name = file.webkitRelativePath || file.name;
         return `
           <button class="folder-thumb" type="button" data-folder-index="${index}" title="${escapeHtml(name)}">
-            <img src="${escapeHtml(url)}" alt="" loading="lazy" decoding="async">
+            <img alt="" decoding="async">
             <span>${escapeHtml(file.name)}</span>
           </button>
         `;
       }).join("");
 
       folderThumbButtons = Array.from(els.folderList.querySelectorAll("[data-folder-index]"));
+      for (const button of folderThumbButtons) folderThumbnailObserver.observe(button.firstElementChild);
       updateFolderNav();
+    }
+
+    function releaseFolderThumbnail(image) {
+      const entry = nearbyFolderThumbnails.get(image);
+      nearbyFolderThumbnails.delete(image);
+      if (!entry?.url) return;
+      image.removeAttribute("src");
+      URL.revokeObjectURL(entry.url);
+    }
+
+    function updateNearbyFolderThumbnails(changes) {
+      for (const { target: image, isIntersecting } of changes) {
+        const button = image.parentElement;
+        const index = Number(button?.dataset.folderIndex);
+        if (!button || folderThumbButtons[index] !== button) continue;
+        if (isIntersecting) {
+          if (!nearbyFolderThumbnails.has(image)) {
+            nearbyFolderThumbnails.set(image, { file: folderFiles[index], pixels: 0, url: "" });
+          }
+        } else releaseFolderThumbnail(image);
+      }
+      void refreshFolderThumbnails();
+    }
+
+    function folderThumbnailPixels(image) {
+      return Math.ceil(image.clientWidth * window.devicePixelRatio);
+    }
+
+    async function refreshFolderThumbnails() {
+      if (renderingFolderThumbnails) return;
+      renderingFolderThumbnails = true;
+      try {
+        // Serialize source decodes so a row of thumbnails cannot decode in parallel.
+        while (true) {
+          let pending;
+          for (const [image, entry] of nearbyFolderThumbnails) {
+            const pixels = folderThumbnailPixels(image);
+            if (pixels > 0 && pixels !== entry.pixels) {
+              pending = { image, entry, pixels };
+              break;
+            }
+          }
+          if (!pending) break;
+          const { image, entry, pixels } = pending;
+          entry.pixels = pixels;
+          try {
+            const blob = await makeFolderThumbnail(entry.file, pixels);
+            if (nearbyFolderThumbnails.get(image) !== entry) continue;
+            if (folderThumbnailPixels(image) !== pixels) {
+              entry.pixels = 0;
+              continue;
+            }
+            const url = URL.createObjectURL(blob);
+            image.src = url;
+            if (entry.url) URL.revokeObjectURL(entry.url);
+            entry.url = url;
+          } catch {
+            // A file that cannot be decoded keeps its placeholder and remains selectable.
+          }
+        }
+      } finally {
+        renderingFolderThumbnails = false;
+      }
+    }
+
+    async function makeFolderThumbnail(file, pixels) {
+      let source;
+      let originalUrl;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = pixels;
+      try {
+        try {
+          try {
+            source = await createImageBitmap(file);
+          } catch {
+            // Some formats may only be available through the browser's image element.
+            originalUrl = URL.createObjectURL(file);
+            source = new Image();
+            source.src = originalUrl;
+            await source.decode();
+          }
+          const width = source.naturalWidth || source.width;
+          const height = source.naturalHeight || source.height;
+          const edge = Math.min(width, height);
+          // Match the centered object-fit: cover used by the original square slots.
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          context.drawImage(source, (width - edge) / 2, (height - edge) / 2, edge, edge, 0, 0, pixels, pixels);
+        } finally {
+          source?.close?.();
+          if (originalUrl) {
+            source?.removeAttribute("src");
+            URL.revokeObjectURL(originalUrl);
+          }
+        }
+        return await new Promise((resolve, reject) => canvas.toBlob(blob => {
+          if (blob) resolve(blob);
+          else reject(new Error("Thumbnail encoding failed"));
+        }));
+      } finally {
+        canvas.width = canvas.height = 0;
+      }
     }
 
     async function loadFolderIndex(index) {

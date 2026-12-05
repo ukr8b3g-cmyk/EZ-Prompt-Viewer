@@ -75,6 +75,40 @@ if(!process.env.ELECTRON_APP_PATH&&!executablePath)throw new Error('Set CHROME_P
     assert.equal(await page.locator('[data-bbox-key="box:second"]').count(), isMoss ? 1 : 0);
     assert.match(await page.locator('#positiveText').textContent(), /最終プロンプトは保存されていません/);
   }
+  await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 384;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#8d5030';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve));
+    const files = new DataTransfer();
+    for (let i = 0; i < 96; i++) {
+      files.items.add(new File([blob], `photo-${i}.png`, { type: 'image/png' }));
+    }
+    const input = document.querySelector('#folderInput');
+    input.files = files.files;
+    input.dispatchEvent(new Event('change'));
+  });
+  const firstThumb = '#folderList [data-folder-index="0"]';
+  const lastThumb = '#folderList [data-folder-index="95"]';
+  const verifyThumbnail = selector => page.waitForFunction(button => {
+    const image = document.querySelector(`${button} img`);
+    return image?.complete && image.naturalWidth > 0 && image.naturalWidth < 512 &&
+      image.naturalWidth === Math.ceil(image.clientWidth * window.devicePixelRatio);
+  }, selector);
+  await page.locator(firstThumb).evaluate(button => button.scrollIntoView({ block: 'nearest' }));
+  await verifyThumbnail(firstThumb);
+  assert.equal(await page.locator(`${lastThumb} img`).getAttribute('src'), null);
+  await page.locator(lastThumb).evaluate(button => button.scrollIntoView({ block: 'nearest' }));
+  await verifyThumbnail(lastThumb);
+  await page.waitForFunction(button => !document.querySelector(`${button} img`).hasAttribute('src'), firstThumb);
+  await page.locator(lastThumb).click();
+  await page.waitForFunction(() => document.querySelector('#fileInfo').textContent.includes('photo-95.png') &&
+    document.querySelector('#preview').naturalWidth === 512);
+  await page.locator('#clearAll').click();
+  assert.equal(await page.locator('#folderList img').count(), 0);
   await load('metadata-free.png',png(null,Buffer.alloc(0)));
   await page.waitForFunction(()=>document.querySelector('#status').classList.contains('warn'));
   assert.equal(await page.locator('#bboxPanel').isHidden(), true);
@@ -82,6 +116,6 @@ if(!process.env.ELECTRON_APP_PATH&&!executablePath)throw new Error('Set CHROME_P
   assert.equal(await page.locator('#positiveText').textContent(),'');
   assert.equal(await page.locator('#preview').getAttribute('src'),null);
   assert.deepEqual(errors,[]);
-  console.log((isElectron?'Installed Electron':'Chromium')+' smoke passed: real PNG decoding, UTF-8, edits, Format, language, theme, H3/Qwen workflow reconstruction, lightbox and Clear');
+  console.log((isElectron?'Installed Electron':'Chromium')+' smoke passed: PNG decoding, UTF-8, edits, Format, language, theme, H3/Qwen/BBox, thumbnail resizing and release, original preview and Clear');
   await browser.close();
 })().catch(error=>{console.error(error);process.exit(1);});

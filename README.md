@@ -4,7 +4,12 @@
 
 EZ Prompt Viewer is a local Windows desktop app for viewing prompt and generation metadata stored in image files. Images are processed locally on your machine.
 
-Current version: **v1.3.0**
+Current version: **v1.3.1**
+
+## v1.3.1 Highlights
+
+- Folder thumbnails now use images sized for the display and keep only thumbnails near the visible part of the list. The main preview still uses the original image.
+- In a local Windows test with 58 images and 50 switches, the app's private committed memory dropped by about 33%, with a similar median switching time.
 
 ## v1.3.0 Highlights
 
@@ -44,8 +49,8 @@ Reconstructed text is labelled explicitly. It does not prove the exact prompt ex
 
 ## Download
 
-- [EZ Prompt Viewer v1.3.0 Release](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/tag/v1.3.0)
-- [Windows Installer (EXE)](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/download/v1.3.0/EZ-Prompt-Viewer-Setup.exe)
+- [EZ Prompt Viewer v1.3.1 Release](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/tag/v1.3.1)
+- [Windows Installer (EXE)](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/download/v1.3.1/EZ-Prompt-Viewer-Setup.exe)
 
 Older releases remain available from the [Releases page](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases).
 

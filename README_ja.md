@@ -6,7 +6,12 @@ EZ Prompt Viewer は、画像ファイルに保存された ComfyUI / A1111 の�
 
 画像はローカル環境で処理されます。
 
-現在のバージョン: **v1.3.0**
+現在のバージョン: **v1.3.1**
+
+## v1.3.1 主な変更
+
+- フォルダー一覧のサムネイルを表示サイズに合わせて縮小し、表示範囲の近くにある分を保持します。メインプレビューには元画像を使います。
+- Windowsで58枚のフォルダーを50回切り替えた計測では、アプリ全体の専用コミットが約33%減り、切り替え時間の中央値はほぼ同じでした。
 
 ## v1.3.0 主な変更
 
@@ -47,8 +52,8 @@ EZ Prompt Viewer は、画像ファイルに保存された ComfyUI / A1111 の�
 
 ## ダウンロード
 
-- [EZ Prompt Viewer v1.3.0 Release](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/tag/v1.3.0)
-- [Windows インストーラ (EXE)](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/download/v1.3.0/EZ-Prompt-Viewer-Setup.exe)
+- [EZ Prompt Viewer v1.3.1 Release](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/tag/v1.3.1)
+- [Windows インストーラ (EXE)](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases/download/v1.3.1/EZ-Prompt-Viewer-Setup.exe)
 
 旧バージョンは [Releases ページ](https://github.com/ukr8b3g-cmyk/EZ-Prompt-Viewer/releases) から引き続き取得できます。
 
